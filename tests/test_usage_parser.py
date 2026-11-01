@@ -83,6 +83,22 @@ Resets Saturday 6:00 PM
         self.assertEqual(result["session"]["remaining"], 100)
         self.assertEqual(result["weekly"], {"remaining": 100, "reset": "sobota 18:00"})
 
+    def test_claude_weekly_usage_without_session_metric(self):
+        page = """This week
+92% used
+Your usage
+No usage yet. 100% of your weekly limit is available.
+This week
+Resets Saturday 6:00 PM
+0% used
+Limit resets
+No resets right now
+Extra usage
+"""
+        result = parse_usage("claude", page, NOW)
+        self.assertEqual(result["session"], {"remaining": None, "reset": None})
+        self.assertEqual(result["weekly"], {"remaining": 100, "reset": "sobota 18:00"})
+
 
 if __name__ == "__main__":
     unittest.main()

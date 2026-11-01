@@ -38,13 +38,14 @@ The background reader refreshes the pages every five minutes. The **⟳** button
 
 Automatic readings pause while the active window is fullscreen. The panel keeps the last known values, and the expanded widget shows **Wstrzymano podczas pełnego ekranu** (“Paused during fullscreen”). Reading resumes about 15 seconds after you leave fullscreen. No window opens at that point.
 
-On the ChatGPT account used to test this project, the Usage page shows a weekly percentage but no separate percentage for the current session. The widget therefore shows **brak danych** for the ChatGPT session; it does not infer a session value from the weekly limit. Claude provides both percentages.
+Some Usage pages show only a weekly percentage. The widget then shows **brak danych** for the current session; it does not infer a session value from the weekly limit. This currently applies to the ChatGPT and Claude pages used for testing.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
 | The panel shows `—` | Open the widget. If it asks you to sign in, use the dedicated Falkon window. If it shows **Usługa widgetu nie działa** (“Widget service is not running”), check the service with the command below. |
+| Falkon closes immediately after opening it from the widget | Update with `bash scripts/install.sh`, then restart the service with `systemctl --user restart limity-ai-widget.service`. The reader now passes the current KDE display environment to Falkon even if the service started before the graphical session. |
 | **Przeglądarka jest otwarta** (“Browser is open”) remains after closing one window | Another window of the dedicated Falkon profile may still be open. Click **Zakończ logowanie** in the widget. |
 | **Wstrzymano podczas pełnego ekranu** appears | This is expected during fullscreen games. Leave fullscreen and wait about 15 seconds. |
 | **Oczekiwanie na stan pełnego ekranu z KDE** (“Waiting for KDE fullscreen status”) appears | The KWin script has not reported its state yet. Run `bash scripts/install.sh`; if the message persists, sign out of KDE and sign back in. |
@@ -64,13 +65,19 @@ Check the current state without opening a browser:
 python3 scripts/check_live.py
 ```
 
+Check that the widget can open Falkon. This briefly opens the dedicated Claude page and closes the window again:
+
+```bash
+python3 scripts/check_browser_launch.py
+```
+
 Request a fresh reading of both pages:
 
 ```bash
 python3 scripts/check_live.py --refresh
 ```
 
-The `--refresh` check refuses to run while a fullscreen window is active or the dedicated Falkon instance is open. `GREEN` means three expected percentages are available: ChatGPT weekly, Claude session, and Claude weekly. A separate ChatGPT session value is not required by this check.
+The `--refresh` check refuses to run while a fullscreen window is active or the dedicated Falkon instance is open. `GREEN` means the weekly percentages for ChatGPT and Claude are available. Session percentages are optional because some plans do not show them.
 
 ## Updating and removing
 

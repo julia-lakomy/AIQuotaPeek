@@ -12,9 +12,11 @@ flowchart LR
 
 `backend/app.py` uruchamia usługę użytkownika `limity-ai-widget.service`. Tworzy jedną niewidoczną stronę Qt WebEngine i kolejno odczytuje strony Usage obu usług. Falkon jest potrzebny tylko do ręcznego logowania lub oglądania stron. Oba procesy używają dedykowanego profilu `limity-ai-widget`, ale nie powinny korzystać z niego jednocześnie: przed startem Falkona czytnik zamyka własną stronę i profil, a po zamknięciu Falkona tworzy je ponownie.
 
+Usługa może uruchomić się przed sesją KDE i wówczas jej środowisko nie zawiera `DISPLAY` ani `WAYLAND_DISPLAY`. Przy otwieraniu Falkona pobiera bieżące zmienne sesji z menedżera `systemd --user`, a własne `QT_QPA_PLATFORM=offscreen` usuwa ze środowiska przeglądarki. Dzięki temu nie trzeba restartować usługi po zalogowaniu do KDE.
+
 Adresy zapisane w czytniku to `https://chatgpt.com/settings/usage?tab=overview` oraz `https://claude.ai/settings/usage`.
 
-Usługa pobiera `document.body.innerText`, przekazuje tekst do `backend/usage_parser.py` i przechowuje wynik w pamięci. Parser przelicza `x% used` na `100 − x%` pozostałego limitu, a `x% left` i `x% remaining` zachowuje jako procent pozostały. Zwraca tylko procent i lokalny termin resetu dla sesji i tygodnia. Gdy Claude przekieruje adres Usage na `/new`, czytnik klika przycisk „Usage” w niewidocznej stronie, po czym ponawia odczyt.
+Usługa pobiera `document.body.innerText`, przekazuje tekst do `backend/usage_parser.py` i przechowuje wynik w pamięci. Parser przelicza `x% used` na `100 − x%` pozostałego limitu, a `x% left` i `x% remaining` zachowuje jako procent pozostały. Zwraca tylko procent i lokalny termin resetu dla sesji i tygodnia. Gdy Claude przekieruje adres Usage na `/new`, czytnik klika przycisk „Usage” w niewidocznej stronie, po czym ponawia odczyt. Strona Claude może pokazywać tylko sekcję „Your usage” / „This week” z limitem tygodniowym, bez osobnego procentu sesji.
 
 `plasmoid/contents/ui/main.qml` co 3 sekundy pobiera stan z lokalnego API. Panel pokazuje mniejszy z dostępnych procentów danej usługi. Rozwinięty widżet pokazuje oba limity, ich reset i godzinę ostatniego udanego odczytu. Brak konkretnego limitu ma wartość `null`; widżet wyświetla wtedy „brak danych”.
 
@@ -64,6 +66,6 @@ python3 -m py_compile backend/app.py backend/usage_parser.py
 python3 scripts/check_live.py
 ```
 
-`python3 scripts/check_live.py --refresh` dodatkowo zleca odczyt stron i czeka na wynik. Odmawia pracy, gdy pełny ekran jest aktywny lub Falkon jest otwarty. Wynik `GREEN` wymaga trzech wartości: tygodnia ChatGPT oraz sesji i tygodnia Claude. Odrębny procent sesji ChatGPT nie jest obecnie widoczny na stronie tego konta i parser zwraca dla niego `null`.
+`python3 scripts/check_live.py --refresh` dodatkowo zleca odczyt stron i czeka na wynik. Odmawia pracy, gdy pełny ekran jest aktywny lub Falkon jest otwarty. Wynik `GREEN` wymaga tygodniowych wartości ChatGPT i Claude. Procenty sesji są opcjonalne, bo nie każdy plan je pokazuje.
 
 Po zmianie Pythona zrestartuj `limity-ai-widget.service`. Po zmianie QML ponownie uruchom `bash scripts/install.sh`; działający panel Plasma może wymagać restartu `plasma-plasmashell.service`, aby wczytać nowy plik.

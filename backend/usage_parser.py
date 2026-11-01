@@ -126,4 +126,20 @@ def parse_usage(service: str, text: str, now: datetime) -> dict:
             )
             if second_reset is not None:
                 result["weekly"] = _find_metric(lines, second_reset, min(len(lines), second_reset + 4), now)
+
+    # Some Claude plans show only a weekly metric, under "Your usage" / "This week".
+    # Require the usage heading so a "This week" label in chat history is ignored.
+    if service == "claude" and result["weekly"]["remaining"] is None:
+        for index, line in enumerate(lines):
+            if line.casefold() != "your usage":
+                continue
+            for week_index in range(index + 1, min(index + 8, len(lines))):
+                if lines[week_index].casefold() != "this week":
+                    continue
+                weekly = _find_metric(lines, week_index + 1, min(week_index + 8, len(lines)), now)
+                if weekly["remaining"] is not None:
+                    result["weekly"] = weekly
+                    break
+            if result["weekly"]["remaining"] is not None:
+                break
     return result

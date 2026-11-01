@@ -8,6 +8,7 @@ import json
 import os
 import queue
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -37,6 +38,10 @@ URLS = {
 }
 TIMEZONE = ZoneInfo("Europe/Warsaw")
 EMPTY_METRIC = {"remaining": None, "reset": None}
+GRAPHICAL_ENV_KEYS = {
+    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR",
+    "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP", "DBUS_SESSION_BUS_ADDRESS",
+}
 
 
 def empty_service() -> dict:
@@ -329,6 +334,19 @@ class Reader:
     def _launch_browser(self, service: str):
         browser = QProcess(self.app)
         env = QProcessEnvironment.systemEnvironment()
+        # This service may start before Plasma imports its graphical session
+        # into the user manager. Fetch that environment when a window is needed.
+        try:
+            output = subprocess.run(
+                ["systemctl", "--user", "show-environment"],
+                capture_output=True, text=True, check=True, timeout=3,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            output = ""
+        for line in output.splitlines():
+            key, separator, value = line.partition("=")
+            if separator and key in GRAPHICAL_ENV_KEYS:
+                env.insert(key, value)
         env.insert("XDG_CONFIG_HOME", str(self.root / "browser-config"))
         env.insert("XDG_DATA_HOME", str(self.root / "browser-data"))
         env.insert("XDG_CACHE_HOME", str(self.root / "browser-cache"))

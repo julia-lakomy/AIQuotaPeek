@@ -48,11 +48,11 @@ def main():
         for name in ("chatgpt", "claude")
     }
     print(json.dumps({"paused": state["paused"], "fullscreenKnown": state.get("fullscreenKnown"), "browserOpen": state["browserOpen"], "limits": found}, ensure_ascii=False))
-    required = [found["chatgpt"]["weekly"], found["claude"]["session"], found["claude"]["weekly"]]
+    required = [found["chatgpt"]["weekly"], found["claude"]["weekly"]]
     if all(value is not None for value in required):
-        print("GREEN: dostępne są trzy wymagane procenty")
+        print("GREEN: dostępne są limity tygodniowe ChatGPT i Claude")
     else:
-        print("RED: brakuje co najmniej jednego wymaganego procentu")
+        print("RED: brakuje limitu tygodniowego ChatGPT lub Claude")
         raise SystemExit(1)
 
 
