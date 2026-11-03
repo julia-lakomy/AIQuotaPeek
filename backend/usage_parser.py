@@ -17,7 +17,9 @@ HEADINGS = {
     },
     "claude": {
         "session": re.compile(r"^(?:current\s+session|obecna\s+sesja|bieżąca\s+sesja)$", re.I),
-        "weekly": re.compile(r"^(?:weekly\s+limits?|limity?\s+tygodniow[ey]|limit\s+tygodniowy)$", re.I),
+        # Od listopada 2026 bez limitu sesji; okno ustawień pokazuje tylko „This week”.
+        "weekly": re.compile(r"^(?:weekly\s+limits?|limity?\s+tygodniow[ey]|limit\s+tygodniowy"
+                             r"|this\s+week|ten\s+tydzień|w\s+tym\s+tygodniu|bieżący\s+tydzień)$", re.I),
     },
 }
 

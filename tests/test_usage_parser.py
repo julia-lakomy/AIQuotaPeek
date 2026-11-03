@@ -28,6 +28,31 @@ Extra usage
         self.assertEqual(result["session"], {"remaining": 12, "reset": "niedziela 22:30"})
         self.assertEqual(result["weekly"], {"remaining": 42, "reset": "sobota 18:00"})
 
+    def test_claude_weekly_only_page_from_november_2026(self):
+        # Claude zdjął limit 5-godzinny: okno ustawień (claude.ai/new#settings/usage) ma tylko „This week”.
+        page = """Your usage
+Ultra
+On track. You should reach Saturday’s reset with room to spare.
+This week
+
+Resets Saturday 6:00 PM
+13% used
+Limit resets
+No resets right now
+Cloud session credits
+Included credit
+Expires 8:59 AM GMT+1, November 5
+$250 of $250 left
+This week’s usage by product
+Claude Code
+100%
+Chats
+0%
+"""
+        result = parse_usage("claude", page, NOW)
+        self.assertEqual(result["weekly"], {"remaining": 87, "reset": "sobota 18:00"})
+        self.assertEqual(result["session"], {"remaining": None, "reset": None})
+
     def test_chatgpt_missing_session_is_explicitly_unavailable(self):
         page = """Użycie
 Limit tygodniowy
