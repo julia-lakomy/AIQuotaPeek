@@ -17,7 +17,9 @@ HEADINGS = {
     },
     "claude": {
         "session": re.compile(r"^(?:current\s+session|obecna\s+sesja|bieżąca\s+sesja)$", re.I),
-        "weekly": re.compile(r"^(?:weekly\s+limits?|limity?\s+tygodniow[ey]|limit\s+tygodniowy)$", re.I),
+        # Od listopada 2026 bez limitu sesji; okno ustawień pokazuje tylko „This week”.
+        "weekly": re.compile(r"^(?:weekly\s+limits?|limity?\s+tygodniow[ey]|limit\s+tygodniowy"
+                             r"|this\s+week|ten\s+tydzień|w\s+tym\s+tygodniu|bieżący\s+tydzień)$", re.I),
     },
 }
 
@@ -26,6 +28,8 @@ PERCENT = re.compile(
     r"|(?P<mode2>remaining|left|pozostało|used|wykorzystano|zużyto)\s*(?P<n2>\d{1,3})\s*%)",
     re.I,
 )
+# Claude's December 2026 modal prints the used share as a bare "95%" under "This week".
+BARE_USED = re.compile(r"^(\d{1,3})\s*%$")
 WEEKDAYS = {
     "monday": 0, "poniedziałek": 0, "tuesday": 1, "wtorek": 1,
     "wednesday": 2, "środa": 2, "thursday": 3, "czwartek": 3,
@@ -75,7 +79,7 @@ def _reset_label(raw: str, now: datetime) -> str | None:
     return f"{POLISH_WEEKDAYS[candidate.weekday()]} {candidate:%H:%M}"
 
 
-def _find_metric(lines: list[str], start: int, end: int, now: datetime) -> dict:
+def _find_metric(lines: list[str], start: int, end: int, now: datetime, bare_is_used: bool = False) -> dict:
     remaining = None
     reset = None
     for line in lines[start:end]:
@@ -85,6 +89,8 @@ def _find_metric(lines: list[str], start: int, end: int, now: datetime) -> dict:
             mode = (match.group("mode1") or match.group("mode2")).casefold()
             if 0 <= number <= 100:
                 remaining = 100 - number if mode.startswith(("used", "wykorzyst", "zużyt")) else number
+        elif bare_is_used and remaining is None and (bare := BARE_USED.match(line)) and int(bare.group(1)) <= 100:
+            remaining = 100 - int(bare.group(1))
         if reset is None and ("reset" in line.casefold() or "zerow" in line.casefold()):
             reset = _reset_label(line, now)
     return {"remaining": remaining, "reset": reset}
@@ -109,7 +115,7 @@ def parse_usage(service: str, text: str, now: datetime) -> dict:
     result = {"session": {"remaining": None, "reset": None}, "weekly": {"remaining": None, "reset": None}}
     for key, start in anchors.items():
         next_anchor = min((index for index in anchors.values() if index > start), default=len(lines))
-        result[key] = _find_metric(lines, start + 1, min(next_anchor, start + 14), now)
+        result[key] = _find_metric(lines, start + 1, min(next_anchor, start + 14), now, bare_is_used=service == "claude")
 
     # Claude can show the weekly reset/percentage after the session block
     # without a standalone "Weekly limits" line. Use the second reset pair.
