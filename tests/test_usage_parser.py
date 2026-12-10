@@ -108,6 +108,27 @@ Resets Saturday 6:00 PM
         self.assertEqual(result["session"]["remaining"], 100)
         self.assertEqual(result["weekly"], {"remaining": 100, "reset": "sobota 18:00"})
 
+    def test_claude_modal_of_december_2026_ignores_fable_and_claude_code(self):
+        page = """Your usage
+Ultra
+Heads up. At this pace you'll run out this evening, before Saturday's reset.
+This week
+Resets Saturday 6:00 PM
+95%
+Claude Code
+95%
+Fable
+Up to 50% of your weekly limit
+Resets Saturday 6:00 PM
+97% of Fable limit
+Limit resets
+No resets right now
+Last updated: just now
+"""
+        result = parse_usage("claude", page, NOW)
+        self.assertEqual(result["weekly"], {"remaining": 5, "reset": "sobota 18:00"})
+        self.assertEqual(result["session"], {"remaining": None, "reset": None})
+
 
 if __name__ == "__main__":
     unittest.main()
