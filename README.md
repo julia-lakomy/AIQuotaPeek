@@ -1,8 +1,8 @@
 # AIQuotaPeek
 
-AIQuotaPeek is the project behind **Limity AI**, a personal KDE Plasma 6 panel widget. It shows the percentage of each ChatGPT and Claude usage limit that **remains**. Open the widget to see available session and weekly limits, reset times, and the time of the last successful reading.
+AIQuotaPeek is the project behind **Limity AI**, a personal KDE Plasma 6 panel widget. It shows the percentage of the weekly ChatGPT and Claude usage limits that **remains**. Open the widget to see the weekly limits, reset times, and the time of the last successful reading.
 
-Example panel text: `GPT 42% · Claude 12%`. When a service provides two limits, the panel shows the lower remaining percentage. Open the widget for the individual values. `—` means that no value is available for that service yet.
+Example panel text: `GPT 42% · Claude 12%`. These are the remaining weekly percentages. `—` means that no value is available for that service yet.
 
 ## Quick start
 
@@ -27,8 +27,7 @@ Falkon opens only after an action in the widget. If a sign-in session expires, c
 
 | Display | Meaning |
 | --- | --- |
-| `GPT 42% · Claude 12%` | The lowest available remaining percentage for each service. |
-| **Obecna sesja** (“Current session”) | The remaining percentage of the shorter session limit, if the Usage page provides it. |
+| `GPT 42% · Claude 12%` | The remaining weekly percentage for each service. |
 | **Limit tygodniowy** (“Weekly limit”) | The remaining percentage of the weekly limit. |
 | **Reset** | The reset day and time in the `Europe/Warsaw` time zone. A leading `~` means the time was calculated from a relative countdown shown by the service. |
 | **Odczyt** (“Read”) | The time of the last successful reading for that service. |
@@ -37,8 +36,6 @@ Falkon opens only after an action in the widget. If a sign-in session expires, c
 The background reader refreshes the pages every five minutes. The **⟳** button requests a manual refresh. **ChatGPT ↗** and **Claude ↗** open the selected page in the dedicated Falkon profile, for example when you need to sign in again.
 
 Automatic readings pause while the active window is fullscreen. The panel keeps the last known values, and the expanded widget shows **Wstrzymano podczas pełnego ekranu** (“Paused during fullscreen”). Reading resumes about 15 seconds after you leave fullscreen. No window opens at that point.
-
-Some Usage pages show only a weekly percentage. The widget then shows **brak danych** for the current session; it does not infer a session value from the weekly limit. This currently applies to the ChatGPT and Claude pages used for testing.
 
 ## Troubleshooting
 
@@ -49,7 +46,6 @@ Some Usage pages show only a weekly percentage. The widget then shows **brak dan
 | **Przeglądarka jest otwarta** (“Browser is open”) remains after closing one window | Another window of the dedicated Falkon profile may still be open. Click **Zakończ logowanie** in the widget. |
 | **Wstrzymano podczas pełnego ekranu** appears | This is expected during fullscreen games. Leave fullscreen and wait about 15 seconds. |
 | **Oczekiwanie na stan pełnego ekranu z KDE** (“Waiting for KDE fullscreen status”) appears | The KWin script has not reported its state yet. Run `bash scripts/install.sh`; if the message persists, sign out of KDE and sign back in. |
-| The ChatGPT session shows **brak danych** | The tested ChatGPT Usage page does not currently expose a session percentage. The weekly limit should still be available. |
 | The panel still shows an old layout after an update | Follow the steps in “Updating and removing” below. |
 
 Check the service and its recent messages:
@@ -77,7 +73,7 @@ Request a fresh reading of both pages:
 python3 scripts/check_live.py --refresh
 ```
 
-The `--refresh` check refuses to run while a fullscreen window is active or the dedicated Falkon instance is open. `GREEN` means the weekly percentages for ChatGPT and Claude are available. Session percentages are optional because some plans do not show them.
+The `--refresh` check refuses to run while a fullscreen window is active or the dedicated Falkon instance is open. `GREEN` means the weekly percentages for ChatGPT and Claude are available.
 
 ## Updating and removing
 

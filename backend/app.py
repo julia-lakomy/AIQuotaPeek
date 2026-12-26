@@ -46,6 +46,7 @@ GRAPHICAL_ENV_KEYS = {
 
 def empty_service() -> dict:
     return {
+        # Older installed widget versions still expect this empty field.
         "session": dict(EMPTY_METRIC), "weekly": dict(EMPTY_METRIC),
         "lastRead": None, "state": "checking",
     }
@@ -286,7 +287,7 @@ class Reader:
         page_text = str((data or {}).get("text", ""))
         parsed = parse_usage(service, page_text, datetime.now(TIMEZONE))
         parsed_url = urlparse(url)
-        has_value = any(parsed[key]["remaining"] is not None for key in ("session", "weekly"))
+        has_value = parsed["weekly"]["remaining"] is not None
         if has_value:
             self._set_service(service, **parsed, lastRead=datetime.now(TIMEZONE).isoformat(timespec="minutes"), state="ready")
             self._next()

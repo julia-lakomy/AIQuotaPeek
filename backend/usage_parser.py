@@ -1,4 +1,4 @@
-"""Extract only the two requested limits from the visible Usage page text.
+"""Extract the weekly limit from the visible Usage page text.
 
 These pages have no documented personal-subscription API. Keep parsing here so a
 site change cannot silently turn an unrelated percentage into a limit.
@@ -33,6 +33,17 @@ WEEKDAYS = {
     "sunday": 6, "niedziela": 6,
 }
 POLISH_WEEKDAYS = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
+MONTHS = {
+    name: index for index, name in enumerate(
+        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1
+    )
+}
+MONTH_DATE = re.compile(
+    r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+    r"aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+"
+    r"(\d{1,2})(?:,?\s+(\d{4})\b)?",
+    re.I,
+)
 TIME = re.compile(r"\b(\d{1,2}):(\d{2})\s*(AM|PM)?\b", re.I)
 RELATIVE = re.compile(
     r"(?:reset\s+za|resets?\s+in)\s*"
@@ -62,6 +73,21 @@ def _reset_label(raw: str, now: datetime) -> str | None:
         return None
 
     before_time = text[:time_match.start()].casefold()
+    date_match = MONTH_DATE.search(before_time)
+    if date_match:
+        month = MONTHS[date_match.group(1)[:3].casefold()]
+        day = int(date_match.group(2))
+        explicit_year = date_match.group(3)
+        year = int(explicit_year) if explicit_year else now.year + ((month, day) < (now.month, now.day))
+        # Try future leap years for February 29; reject impossible dates.
+        for offset in range(1 if explicit_year else 8):
+            try:
+                candidate = datetime(year + offset, month, day, hour, minute, tzinfo=now.tzinfo)
+                return f"{POLISH_WEEKDAYS[candidate.weekday()]} {candidate:%H:%M}"
+            except ValueError:
+                if (month, day) != (2, 29):
+                    return None
+        return None
     weekday = next((day for name, day in WEEKDAYS.items() if name in before_time), None)
     if weekday is None:
         candidate = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
@@ -106,26 +132,11 @@ def parse_usage(service: str, text: str, now: datetime) -> dict:
             if key not in anchors and pattern.fullmatch(line):
                 anchors[key] = index
 
-    result = {"session": {"remaining": None, "reset": None}, "weekly": {"remaining": None, "reset": None}}
-    for key, start in anchors.items():
+    result = {"weekly": {"remaining": None, "reset": None}}
+    if "weekly" in anchors:
+        start = anchors["weekly"]
         next_anchor = min((index for index in anchors.values() if index > start), default=len(lines))
-        result[key] = _find_metric(lines, start + 1, min(next_anchor, start + 14), now)
-
-    # Claude can show the weekly reset/percentage after the session block
-    # without a standalone "Weekly limits" line. Use the second reset pair.
-    if service == "claude" and result["weekly"]["remaining"] is None and "session" in anchors:
-        session_start = anchors["session"] + 1
-        first_percent = next(
-            (index for index in range(session_start, min(len(lines), session_start + 8)) if PERCENT.search(lines[index])),
-            None,
-        )
-        if first_percent is not None:
-            second_reset = next(
-                (index for index in range(first_percent + 1, min(len(lines), first_percent + 10)) if "reset" in lines[index].casefold()),
-                None,
-            )
-            if second_reset is not None:
-                result["weekly"] = _find_metric(lines, second_reset, min(len(lines), second_reset + 4), now)
+        result["weekly"] = _find_metric(lines, start + 1, min(next_anchor, start + 14), now)
 
     # Some Claude plans show only a weekly metric, under "Your usage" / "This week".
     # Require the usage heading so a "This week" label in chat history is ignored.

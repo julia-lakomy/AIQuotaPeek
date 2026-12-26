@@ -11,8 +11,8 @@ PlasmoidItem {
     id: root
 
     property var snapshot: ({
-        chatgpt: { state: "checking", session: { remaining: null }, weekly: { remaining: null } },
-        claude: { state: "checking", session: { remaining: null }, weekly: { remaining: null } },
+        chatgpt: { state: "checking", weekly: { remaining: null } },
+        claude: { state: "checking", weekly: { remaining: null } },
         paused: true, fullscreenKnown: false, browserOpen: false, busy: false
     })
     property bool backendAvailable: false
@@ -21,7 +21,7 @@ PlasmoidItem {
     Plasmoid.icon: "view-statistics"
 
     function service(name) {
-        return snapshot[name] || { state: "checking", session: {}, weekly: {} }
+        return snapshot[name] || { state: "checking", weekly: {} }
     }
 
     function percent(value) {
@@ -30,9 +30,7 @@ PlasmoidItem {
 
     function panelPercent(name) {
         if (!backendAvailable) return "—"
-        var item = service(name)
-        var values = [item.session.remaining, item.weekly.remaining].filter(v => v !== null && v !== undefined)
-        return values.length ? Math.min.apply(null, values) + "%" : "—"
+        return percent((service(name).weekly || {}).remaining)
     }
 
     function metricText(name, key) {
@@ -190,13 +188,6 @@ PlasmoidItem {
                     }
                 }
 
-                QQC2.Label {
-                    text: "Obecna sesja: " + root.metricText(parent.modelData, "session")
-                }
-                QQC2.Label {
-                    text: root.resetText(parent.modelData, "session")
-                    opacity: 0.7
-                }
                 QQC2.Label {
                     text: "Limit tygodniowy: " + root.metricText(parent.modelData, "weekly")
                 }

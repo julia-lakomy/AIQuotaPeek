@@ -42,7 +42,6 @@ def main():
     found = {
         name: {
             "state": state[name]["state"],
-            "session": state[name]["session"]["remaining"],
             "weekly": state[name]["weekly"]["remaining"],
         }
         for name in ("chatgpt", "claude")

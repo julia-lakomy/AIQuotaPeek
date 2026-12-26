@@ -16,9 +16,9 @@ Usługa może uruchomić się przed sesją KDE i wówczas jej środowisko nie za
 
 Adresy zapisane w czytniku to `https://chatgpt.com/settings/usage?tab=overview` oraz `https://claude.ai/new#settings/usage`.
 
-Usługa pobiera `document.body.innerText`, przekazuje tekst do `backend/usage_parser.py` i przechowuje wynik w pamięci. Parser przelicza `x% used` na `100 − x%` pozostałego limitu, a `x% left` i `x% remaining` zachowuje jako procent pozostały. Zwraca tylko procent i lokalny termin resetu dla sesji i tygodnia. Gdy Claude przekieruje na `/new` bez fragmentu `#settings/usage`, czytnik próbuje kliknąć przycisk „Usage” w niewidocznej stronie, po czym ponawia odczyt. Strona Claude może pokazywać tylko sekcję „Your usage” / „This week” z limitem tygodniowym, bez osobnego procentu sesji.
+Usługa pobiera `document.body.innerText`, przekazuje tekst do `backend/usage_parser.py` i przechowuje wynik w pamięci. Parser przelicza `x% used` na `100 − x%` pozostałego limitu, a `x% left` i `x% remaining` zachowuje jako procent pozostały. Zwraca procent i lokalny termin resetu limitu tygodniowego. Gdy Claude przekieruje na `/new` bez fragmentu `#settings/usage`, czytnik próbuje kliknąć przycisk „Usage” w niewidocznej stronie, po czym ponawia odczyt.
 
-`plasmoid/contents/ui/main.qml` co 3 sekundy pobiera stan z lokalnego API. Panel pokazuje mniejszy z dostępnych procentów danej usługi. Rozwinięty widżet pokazuje oba limity, ich reset i godzinę ostatniego udanego odczytu. Brak konkretnego limitu ma wartość `null`; widżet wyświetla wtedy „brak danych”.
+`plasmoid/contents/ui/main.qml` co 3 sekundy pobiera stan z lokalnego API. Panel pokazuje procent tygodniowy danej usługi. Rozwinięty widżet pokazuje limit tygodniowy, jego reset i godzinę ostatniego udanego odczytu. Brak limitu ma wartość `null`; widżet wyświetla wtedy „brak danych”.
 
 `kwin/contents/code/main.js` raportuje przez D-Bus, czy aktywne okno jest pełnoekranowe. Sygnał jest też wysyłany co 30 sekund, więc usługa odzyskuje stan po restarcie. Jeśli przez ponad 90 sekund nie otrzyma raportu, wstrzymuje odczyt. Odczyt automatyczny jest wyłączony, gdy aktywne okno jest pełnoekranowe; po wyjściu z tego trybu następuje opóźnienie 15 sekund. To zapobiega wznowieniu odczytu po krótkim przełączeniu z gry na inne okno. Ręczny przycisk odświeżania w widżecie jest świadomym żądaniem użytkownika i może uruchomić odczyt mimo pauzy.
 
@@ -33,7 +33,7 @@ API nasłuchuje tylko na `127.0.0.1`, domyślnie na porcie `41817`. Każde żąd
 | `POST /open?service=all` | Otwiera obie strony w dedykowanym Falkonie. Parametr może też mieć wartość `chatgpt` lub `claude`. |
 | `POST /finish` | Zleca zamknięcie okien dedykowanego Falkona przez KWin. |
 
-Każda usługa w `GET /status` ma pola `session` i `weekly`, a każde z nich ma `remaining` (`0–100` lub `null`) i `reset` (tekst albo `null`). Ma też `state` i `lastRead`. Stan `checking` oznacza oczekiwanie na pierwszy wynik; `ready` oznacza, że rozpoznano co najmniej jeden procent; `login` oznacza potrzebę logowania; `unavailable` oznacza nieudany odczyt. `ready` nie gwarantuje obecności obu limitów.
+Każda usługa w `GET /status` ma pole `weekly` z `remaining` (`0–100` lub `null`) i `reset` (tekst albo `null`), a także `state` i `lastRead`. Pole `session` pozostaje puste dla zgodności ze starszym widżetem. Stan `checking` oznacza oczekiwanie na pierwszy wynik; `ready` oznacza, że rozpoznano procent tygodniowy; `login` oznacza potrzebę logowania; `unavailable` oznacza nieudany odczyt.
 
 Na poziomie całej usługi `paused` sygnalizuje pełny ekran lub brak aktualnego raportu KWin, `fullscreenKnown` mówi, czy raport dotarł, `browserOpen` oznacza, że dedykowany Falkon wciąż pracuje, a `busy` oznacza trwający odczyt. Po udanym odczycie `lastRead` zawiera lokalny czas z przesunięciem strefy. Podczas pauzy ostatnie wartości pozostają widoczne. Nieudany odczyt lub wygaśnięcie logowania może wyczyścić wartości danej usługi.
 
@@ -58,7 +58,7 @@ Nazwa projektu i przyszłego repozytorium to **AIQuotaPeek**, a nazwa widżetu w
 
 ## Zmiany w parserze i sprawdzanie
 
-Parser szuka nagłówków sesji i tygodnia oraz procentów w ograniczonym fragmencie tekstu po nagłówku. Claude może też podawać tygodniowy limit jako „x% of your weekly limit used” pomiędzy nagłówkami „Your usage” i „This week”; termin resetu znajduje się poniżej. Jeśli po sesji nie ma osobnego nagłówka tygodnia, parser szuka drugiej pary „reset + procent”. Nową wersję strony najlepiej odwzorować krótkim przykładem w `tests/test_usage_parser.py`, aby przypadkowy procent z innej części strony nie stał się limitem.
+Parser szuka nagłówka limitu tygodniowego oraz procentu w ograniczonym fragmencie tekstu po nagłówku. Nagłówek sesji może wyznaczać koniec tego fragmentu, ale jej limit nie jest odczytywany. Claude może też podawać tygodniowy limit jako „x% of your weekly limit used” pomiędzy nagłówkami „Your usage” i „This week”; termin resetu znajduje się poniżej. Nową wersję strony najlepiej odwzorować krótkim przykładem w `tests/test_usage_parser.py`, aby przypadkowy procent z innej części strony nie stał się limitem.
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -66,6 +66,6 @@ python3 -m py_compile backend/app.py backend/usage_parser.py
 python3 scripts/check_live.py
 ```
 
-`python3 scripts/check_live.py --refresh` dodatkowo zleca odczyt stron i czeka na wynik. Odmawia pracy, gdy pełny ekran jest aktywny lub Falkon jest otwarty. Wynik `GREEN` wymaga tygodniowych wartości ChatGPT i Claude. Procenty sesji są opcjonalne, bo nie każdy plan je pokazuje.
+`python3 scripts/check_live.py --refresh` dodatkowo zleca odczyt stron i czeka na wynik. Odmawia pracy, gdy pełny ekran jest aktywny lub Falkon jest otwarty. Wynik `GREEN` wymaga tygodniowych wartości ChatGPT i Claude.
 
 Po zmianie Pythona zrestartuj `limity-ai-widget.service`. Po zmianie QML ponownie uruchom `bash scripts/install.sh`; działający panel Plasma może wymagać restartu `plasma-plasmashell.service`, aby wczytać nowy plik.

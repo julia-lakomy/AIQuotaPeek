@@ -12,6 +12,23 @@ NOW = datetime(2026, 10, 25, 18, 0, tzinfo=ZoneInfo("Europe/Warsaw"))
 
 
 class UsageParserTests(unittest.TestCase):
+    def test_claude_reset_with_month_and_day_across_new_year(self):
+        page = "Your usage\nFresh week. 9% of your weekly limit used.\nThis week\nResets Jan 2, 6:00 PM\n"
+        now = datetime(2026, 12, 26, 19, 0, tzinfo=ZoneInfo("Europe/Warsaw"))
+        result = parse_usage("claude", page, now)
+        self.assertEqual(result["weekly"], {"remaining": 91, "reset": "sobota 18:00"})
+
+    def test_claude_reset_with_month_and_day_in_current_year(self):
+        page = "Your usage\n9% of your weekly limit used.\nThis week\nResets January 2, 6:00 PM\n"
+        now = datetime(2027, 1, 1, 19, 0, tzinfo=ZoneInfo("Europe/Warsaw"))
+        result = parse_usage("claude", page, now)
+        self.assertEqual(result["weekly"]["reset"], "sobota 18:00")
+
+    def test_claude_reset_invalid_calendar_date_is_not_guessed(self):
+        page = "Your usage\n9% of your weekly limit used.\nThis week\nResets Feb 30, 6:00 PM\n"
+        result = parse_usage("claude", page, NOW)
+        self.assertIsNone(result["weekly"]["reset"])
+
     def test_claude_weekly_summary_with_unlabelled_chart_percent(self):
         page = """Your usage
 Usage overview
@@ -24,7 +41,7 @@ Resets at 7:00 PM
         result = parse_usage("claude", page, NOW)
         self.assertEqual(result["weekly"]["remaining"], 65)
         self.assertIsNotNone(result["weekly"]["reset"])
-        self.assertIsNone(result["session"]["remaining"])
+        self.assertNotIn("session", result)
 
     def test_claude_weekly_summary_requires_usage_heading(self):
         result = parse_usage("claude", "35% of your weekly limit used.\nThis week\n", NOW)
@@ -41,7 +58,7 @@ Resets Sunday, 7:00 PM
         result = parse_usage("claude", page, NOW)
         self.assertEqual(result["weekly"]["remaining"], 58)
         self.assertEqual(result["weekly"]["reset"], "niedziela 19:00")
-        self.assertIsNone(result["session"]["remaining"])
+        self.assertNotIn("session", result)
 
     def test_claude_weekly_summary_rejects_out_of_range_percent(self):
         for value in ("101", "1234"):
@@ -63,17 +80,17 @@ Extra usage
 99% used
 """
         result = parse_usage("claude", page, NOW)
-        self.assertEqual(result["session"], {"remaining": 12, "reset": "niedziela 22:30"})
+        self.assertNotIn("session", result)
         self.assertEqual(result["weekly"], {"remaining": 42, "reset": "sobota 18:00"})
 
-    def test_chatgpt_missing_session_is_explicitly_unavailable(self):
+    def test_chatgpt_weekly_limit_in_polish(self):
         page = """Użycie
 Limit tygodniowy
 Reset za 6 dni i 23 godz.
 Pozostało 100%
 """
         result = parse_usage("chatgpt", page, NOW)
-        self.assertEqual(result["session"], {"remaining": None, "reset": None})
+        self.assertNotIn("session", result)
         self.assertEqual(result["weekly"]["remaining"], 100)
         self.assertTrue(result["weekly"]["reset"].startswith("~niedziela"))
 
@@ -87,18 +104,18 @@ Weekly limits
 0% used
 """
         result = parse_usage("claude", page, NOW)
-        self.assertEqual(result["session"]["remaining"], 100)
+        self.assertNotIn("session", result)
         self.assertEqual(result["weekly"]["remaining"], 100)
 
     def test_missing_headings_yield_no_values(self):
         result = parse_usage("chatgpt", "Sign in\n42% remaining", NOW)
-        self.assertIsNone(result["session"]["remaining"])
+        self.assertNotIn("session", result)
         self.assertIsNone(result["weekly"]["remaining"])
 
     def test_concatenated_claude_labels_from_rendered_page(self):
         page = "Current sessionResets at 10:30 PM0% used\nWeekly limitsResets Saturday 6:00 PM0% used"
         result = parse_usage("claude", page, NOW)
-        self.assertEqual(result["session"]["remaining"], 100)
+        self.assertNotIn("session", result)
         self.assertEqual(result["weekly"]["remaining"], 100)
 
     def test_chatgpt_live_english_weekly_remaining(self):
@@ -106,7 +123,7 @@ Weekly limits
         result = parse_usage("chatgpt", page, NOW)
         self.assertEqual(result["weekly"]["remaining"], 96)
 
-    def test_claude_live_usage_without_separate_weekly_heading(self):
+    def test_claude_does_not_infer_weekly_from_session_block(self):
         page = """Usage
 You have 100% of your weekly limit remaining
 Current session
@@ -118,8 +135,8 @@ Resets Saturday 6:00 PM
 0% used
 """
         result = parse_usage("claude", page, NOW)
-        self.assertEqual(result["session"]["remaining"], 100)
-        self.assertEqual(result["weekly"], {"remaining": 100, "reset": "sobota 18:00"})
+        self.assertNotIn("session", result)
+        self.assertEqual(result["weekly"], {"remaining": None, "reset": None})
 
     def test_claude_weekly_usage_without_session_metric(self):
         page = """This week
@@ -134,8 +151,14 @@ No resets right now
 Extra usage
 """
         result = parse_usage("claude", page, NOW)
-        self.assertEqual(result["session"], {"remaining": None, "reset": None})
+        self.assertNotIn("session", result)
         self.assertEqual(result["weekly"], {"remaining": 100, "reset": "sobota 18:00"})
+
+    def test_session_only_is_not_reported_as_weekly(self):
+        for service in ("chatgpt", "claude"):
+            with self.subTest(service=service):
+                result = parse_usage(service, "Current session\nResets at 10:30 PM\n42% used\n", NOW)
+                self.assertEqual(result, {"weekly": {"remaining": None, "reset": None}})
 
 
 if __name__ == "__main__":
