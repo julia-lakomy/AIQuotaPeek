@@ -140,7 +140,7 @@ def parse_usage(service: str, text: str, now: datetime) -> dict:
                 # The current page puts the labelled total before "This week"
                 # and a separate, unlabelled percentage in the chart below it.
                 for summary in lines[index + 1:week_index]:
-                    match = re.fullmatch(r"(\d{1,3})\s*%\s+of\s+your\s+weekly\s+limit\s+used\.?", summary, re.I)
+                    match = re.search(r"(?<!\d)(\d{1,3})\s*%\s+of\s+your\s+weekly\s+limit\s+used\b", summary, re.I)
                     if match and int(match.group(1)) <= 100:
                         weekly["remaining"] = 100 - int(match.group(1))
                         break

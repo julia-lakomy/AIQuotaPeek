@@ -30,6 +30,26 @@ Resets at 7:00 PM
         result = parse_usage("claude", "35% of your weekly limit used.\nThis week\n", NOW)
         self.assertIsNone(result["weekly"]["remaining"])
 
+    def test_claude_weekly_summary_with_prefix_on_same_line(self):
+        page = """Your usage
+Usage overview
+Last week. 42% of your weekly limit used.
+This week
+Resets Sunday, 7:00 PM
+99%
+"""
+        result = parse_usage("claude", page, NOW)
+        self.assertEqual(result["weekly"]["remaining"], 58)
+        self.assertEqual(result["weekly"]["reset"], "niedziela 19:00")
+        self.assertIsNone(result["session"]["remaining"])
+
+    def test_claude_weekly_summary_rejects_out_of_range_percent(self):
+        for value in ("101", "1234"):
+            with self.subTest(value=value):
+                page = f"Your usage\nThis week. {value}% of your weekly limit used.\nThis week\n"
+                result = parse_usage("claude", page, NOW)
+                self.assertIsNone(result["weekly"]["remaining"])
+
     def test_claude_used_becomes_remaining_and_resets_are_local(self):
         page = """Settings
 Usage
