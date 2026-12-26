@@ -14,9 +14,9 @@ flowchart LR
 
 Usługa może uruchomić się przed sesją KDE i wówczas jej środowisko nie zawiera `DISPLAY` ani `WAYLAND_DISPLAY`. Przy otwieraniu Falkona pobiera bieżące zmienne sesji z menedżera `systemd --user`, a własne `QT_QPA_PLATFORM=offscreen` usuwa ze środowiska przeglądarki. Dzięki temu nie trzeba restartować usługi po zalogowaniu do KDE.
 
-Adresy zapisane w czytniku to `https://chatgpt.com/settings/usage?tab=overview` oraz `https://claude.ai/settings/usage`.
+Adresy zapisane w czytniku to `https://chatgpt.com/settings/usage?tab=overview` oraz `https://claude.ai/new#settings/usage`.
 
-Usługa pobiera `document.body.innerText`, przekazuje tekst do `backend/usage_parser.py` i przechowuje wynik w pamięci. Parser przelicza `x% used` na `100 − x%` pozostałego limitu, a `x% left` i `x% remaining` zachowuje jako procent pozostały. Zwraca tylko procent i lokalny termin resetu dla sesji i tygodnia. Gdy Claude przekieruje adres Usage na `/new`, czytnik klika przycisk „Usage” w niewidocznej stronie, po czym ponawia odczyt. Strona Claude może pokazywać tylko sekcję „Your usage” / „This week” z limitem tygodniowym, bez osobnego procentu sesji.
+Usługa pobiera `document.body.innerText`, przekazuje tekst do `backend/usage_parser.py` i przechowuje wynik w pamięci. Parser przelicza `x% used` na `100 − x%` pozostałego limitu, a `x% left` i `x% remaining` zachowuje jako procent pozostały. Zwraca tylko procent i lokalny termin resetu dla sesji i tygodnia. Gdy Claude przekieruje na `/new` bez fragmentu `#settings/usage`, czytnik próbuje kliknąć przycisk „Usage” w niewidocznej stronie, po czym ponawia odczyt. Strona Claude może pokazywać tylko sekcję „Your usage” / „This week” z limitem tygodniowym, bez osobnego procentu sesji.
 
 `plasmoid/contents/ui/main.qml` co 3 sekundy pobiera stan z lokalnego API. Panel pokazuje mniejszy z dostępnych procentów danej usługi. Rozwinięty widżet pokazuje oba limity, ich reset i godzinę ostatniego udanego odczytu. Brak konkretnego limitu ma wartość `null`; widżet wyświetla wtedy „brak danych”.
 
@@ -58,7 +58,7 @@ Nazwa projektu i przyszłego repozytorium to **AIQuotaPeek**, a nazwa widżetu w
 
 ## Zmiany w parserze i sprawdzanie
 
-Parser szuka nagłówków sesji i tygodnia oraz procentów w ograniczonym fragmencie tekstu po nagłówku. Dla aktualnego układu Claude ma dodatkową regułę: jeśli po sesji nie ma osobnego nagłówka tygodnia, bierze drugą parę „reset + procent”. Nową wersję strony najlepiej odwzorować krótkim przykładem w `tests/test_usage_parser.py`, aby przypadkowy procent z innej części strony nie stał się limitem.
+Parser szuka nagłówków sesji i tygodnia oraz procentów w ograniczonym fragmencie tekstu po nagłówku. Claude może też podawać tygodniowy limit jako „x% of your weekly limit used” pomiędzy nagłówkami „Your usage” i „This week”; termin resetu znajduje się poniżej. Jeśli po sesji nie ma osobnego nagłówka tygodnia, parser szuka drugiej pary „reset + procent”. Nową wersję strony najlepiej odwzorować krótkim przykładem w `tests/test_usage_parser.py`, aby przypadkowy procent z innej części strony nie stał się limitem.
 
 ```bash
 python3 -m unittest discover -s tests -v

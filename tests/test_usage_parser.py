@@ -12,6 +12,24 @@ NOW = datetime(2026, 10, 25, 18, 0, tzinfo=ZoneInfo("Europe/Warsaw"))
 
 
 class UsageParserTests(unittest.TestCase):
+    def test_claude_weekly_summary_with_unlabelled_chart_percent(self):
+        page = """Your usage
+Usage overview
+35% of your weekly limit used.
+This week
+Monday to Sunday
+Resets at 7:00 PM
+45% of some other limit
+"""
+        result = parse_usage("claude", page, NOW)
+        self.assertEqual(result["weekly"]["remaining"], 65)
+        self.assertIsNotNone(result["weekly"]["reset"])
+        self.assertIsNone(result["session"]["remaining"])
+
+    def test_claude_weekly_summary_requires_usage_heading(self):
+        result = parse_usage("claude", "35% of your weekly limit used.\nThis week\n", NOW)
+        self.assertIsNone(result["weekly"]["remaining"])
+
     def test_claude_used_becomes_remaining_and_resets_are_local(self):
         page = """Settings
 Usage

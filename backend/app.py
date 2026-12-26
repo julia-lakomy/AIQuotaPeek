@@ -34,7 +34,7 @@ from usage_parser import parse_usage
 
 URLS = {
     "chatgpt": "https://chatgpt.com/settings/usage?tab=overview",
-    "claude": "https://claude.ai/settings/usage",
+    "claude": "https://claude.ai/new#settings/usage",
 }
 TIMEZONE = ZoneInfo("Europe/Warsaw")
 EMPTY_METRIC = {"remaining": None, "reset": None}
@@ -291,7 +291,9 @@ class Reader:
             self._set_service(service, **parsed, lastRead=datetime.now(TIMEZONE).isoformat(timespec="minutes"), state="ready")
             self._next()
             return
-        if service == "claude" and parsed_url.hostname == "claude.ai" and parsed_url.path == "/new" and not self.claude_nav_attempted:
+        if (service == "claude" and parsed_url.hostname == "claude.ai"
+                and parsed_url.path == "/new" and parsed_url.fragment != "settings/usage"
+                and not self.claude_nav_attempted):
             self.claude_nav_attempted = True
             click_usage = """(() => {
                 const button = Array.from(document.querySelectorAll('button, [role=button]'))
