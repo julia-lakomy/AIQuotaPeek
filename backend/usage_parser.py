@@ -53,6 +53,14 @@ RELATIVE = re.compile(
     re.I,
 )
 
+BARE_PERCENT = re.compile(r"(\d{1,3})\s*%")
+# Headings that end the "This week" block on the Claude page.
+CLAUDE_WEEK_END = re.compile(
+    r"^(?:usage we[’']re covering for you|holiday usage|limit resets|(?:extra|current) usage|"
+    r"usage credits|current session)$",
+    re.I,
+)
+
 
 def _reset_label(raw: str, now: datetime) -> str | None:
     text = raw.strip()
@@ -116,6 +124,25 @@ def _find_metric(lines: list[str], start: int, end: int, now: datetime) -> dict:
     return {"remaining": remaining, "reset": reset}
 
 
+def _claude_chart_remaining(lines: list[str], start: int) -> int | None:
+    """Read the unlabelled used percentage from the "This week" chart.
+
+    Claude replaces the labelled summary with a pace warning when usage is high.
+    Accept the chart value only if the block has a reset line and one percentage.
+    """
+    block = []
+    for line in lines[start:start + 12]:
+        if CLAUDE_WEEK_END.fullmatch(line):
+            break
+        block.append(line)
+    if not any(line.casefold().startswith("resets ") for line in block):
+        return None
+    values = [int(match.group(1)) for line in block if (match := BARE_PERCENT.fullmatch(line))]
+    if len(values) != 1 or values[0] > 100:
+        return None
+    return 100 - values[0]
+
+
 def parse_usage(service: str, text: str, now: datetime) -> dict:
     if service not in HEADINGS:
         raise ValueError(f"Unknown service: {service}")
@@ -155,6 +182,8 @@ def parse_usage(service: str, text: str, now: datetime) -> dict:
                     if match and int(match.group(1)) <= 100:
                         weekly["remaining"] = 100 - int(match.group(1))
                         break
+                if weekly["remaining"] is None:
+                    weekly["remaining"] = _claude_chart_remaining(lines, week_index + 1)
                 if weekly["remaining"] is not None:
                     result["weekly"] = weekly
                     break

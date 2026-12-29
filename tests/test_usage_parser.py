@@ -67,6 +67,37 @@ Resets Sunday, 7:00 PM
                 result = parse_usage("claude", page, NOW)
                 self.assertIsNone(result["weekly"]["remaining"])
 
+    def test_claude_pace_warning_uses_weekly_chart_percent(self):
+        page = """Your usage
+Plan
+Heads up. At this pace you’ll run out tomorrow evening, before Saturday’s reset.
+Buy usage credits
+This week
+2x
+Resets Saturday 6:00 PM
+2x usage until Jan 3
+Now: day 4 of 7
+74%
+Usage we’re covering for you
+Holiday usage
+Ends Jan 3
+Limit resets
+"""
+        result = parse_usage("claude", page, NOW)
+        self.assertEqual(result["weekly"], {"remaining": 26, "reset": "sobota 18:00"})
+
+    def test_claude_chart_percent_is_rejected_when_ambiguous(self):
+        pages = {
+            "no reset": "This week\n74%\nLimit resets\n",
+            "two values": "This week\nResets Saturday 6:00 PM\n74%\n10%\nLimit resets\n",
+            "other section": "This week\nResets Saturday 6:00 PM\nHoliday usage\n74%\n",
+            "out of range": "This week\nResets Saturday 6:00 PM\n101%\nLimit resets\n",
+        }
+        for name, page in pages.items():
+            with self.subTest(name=name):
+                result = parse_usage("claude", "Your usage\n" + page, NOW)
+                self.assertIsNone(result["weekly"]["remaining"])
+
     def test_claude_used_becomes_remaining_and_resets_are_local(self):
         page = """Settings
 Usage

@@ -58,7 +58,7 @@ Nazwa projektu i przyszłego repozytorium to **AIQuotaPeek**, a nazwa widżetu w
 
 ## Zmiany w parserze i sprawdzanie
 
-Parser szuka nagłówka limitu tygodniowego oraz procentu w ograniczonym fragmencie tekstu po nagłówku. Nagłówek sesji może wyznaczać koniec tego fragmentu, ale jej limit nie jest odczytywany. Claude może też podawać tygodniowy limit jako „x% of your weekly limit used” pomiędzy nagłówkami „Your usage” i „This week”; termin resetu znajduje się poniżej. Nową wersję strony najlepiej odwzorować krótkim przykładem w `tests/test_usage_parser.py`, aby przypadkowy procent z innej części strony nie stał się limitem.
+Parser szuka nagłówka limitu tygodniowego oraz procentu w ograniczonym fragmencie tekstu po nagłówku. Nagłówek sesji może wyznaczać koniec tego fragmentu, ale jej limit nie jest odczytywany. Claude może też podawać tygodniowy limit jako „x% of your weekly limit used” pomiędzy nagłówkami „Your usage” i „This week”; termin resetu znajduje się poniżej. Gdy zamiast tego zdania pojawia się ostrzeżenie o tempie zużycia, parser bierze nieopisany procent zużycia z bloku „This week”, ale tylko jeśli blok zawiera termin resetu i dokładnie jeden taki procent. Nieudane rozpoznanie limitu trafia do dziennika usługi bez treści strony. Nową wersję strony najlepiej odwzorować krótkim przykładem w `tests/test_usage_parser.py`, aby przypadkowy procent z innej części strony nie stał się limitem.
 
 ```bash
 python3 -m unittest discover -s tests -v

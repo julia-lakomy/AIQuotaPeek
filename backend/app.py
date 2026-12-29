@@ -269,6 +269,7 @@ class Reader:
             return
         generation = self.generation
         if not ok:
+            print(f"{self.current}: page load failed", file=sys.stderr, flush=True)
             self._finish_current("unavailable")
             return
         QTimer.singleShot(1800, lambda: self._capture(generation))
@@ -314,6 +315,13 @@ class Reader:
             self.attempt += 1
             QTimer.singleShot(1700, lambda: self._capture(generation))
         else:
+            # Log only the page shape: the text may contain chat titles.
+            print(
+                f"{service}: no weekly limit recognized; host={parsed_url.hostname} "
+                f"path={parsed_url.path} text_length={len(page_text)} "
+                f"usage_heading={'your usage' in lowered} week_heading={'this week' in lowered}",
+                file=sys.stderr, flush=True,
+            )
             self._finish_current("unavailable")
 
     def _after_claude_nav(self, generation: int, clicked: bool):
